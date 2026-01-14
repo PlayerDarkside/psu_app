@@ -1,69 +1,64 @@
 import 'package:flutter/material.dart';
+import '../models/student.dart';
+import 'login_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+  final Student student;
+  const ProfileScreen({super.key, required this.student});
 
   @override
   Widget build(BuildContext context) {
-    const String studentName = 'Старков Д.А.';
-    const String faculty = 'Физмат';
-    const String course = '4 курс';
-    const String group = '0423-01';
-    const String email = 'examplemail@mail.ru';
-
     return Scaffold(
       appBar: AppBar(title: const Text('Профиль')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+        padding: const EdgeInsets.all(24),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Фото профиля и имя
-            CircleAvatar(
-              radius: 50,
-              backgroundImage: NetworkImage(
-                'https://via.placeholder.com/150',
-              ),
-            ),
+            CircleAvatar(radius: 50, backgroundImage: NetworkImage(student.avatarUrl)),
             const SizedBox(height: 16),
             Text(
-              studentName,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
+              student.name,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
             Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               elevation: 2,
               child: Padding(
-                padding: const EdgeInsets.all(16.0),
+                padding: const EdgeInsets.all(16),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    _buildInfoRow('Факультет', faculty),
+                    _buildInfoRow('Факультет', student.faculty),
                     const Divider(),
-                    _buildInfoRow('Курс', course),
+                    _buildInfoRow('Курс', student.course.toString()),
                     const Divider(),
-                    _buildInfoRow('Группа', group),
+                    _buildInfoRow('Группа', student.groupName),
                     const Divider(),
-                    _buildInfoRow('Email', email),
+                    _buildInfoRow('Email', student.email),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: () {
+                  // Возврат на экран авторизации
+                  Navigator.pushAndRemoveUntil(
+                    context,
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    (route) => false,
+                  );
                 },
                 icon: const Icon(Icons.logout),
                 label: const Text('Выйти из аккаунта'),
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
                   backgroundColor: Colors.red,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
               ),
             ),
@@ -76,21 +71,18 @@ class ProfileScreen extends StatelessWidget {
   Widget _buildInfoRow(String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: Row(
+      child: Column(
         children: [
           Text(
             '$label:',
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            textAlign: TextAlign.center,
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(fontSize: 16),
-            ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 16),
+            textAlign: TextAlign.center,
           ),
         ],
       ),

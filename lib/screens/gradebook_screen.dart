@@ -1,167 +1,63 @@
 import 'package:flutter/material.dart';
 import '../models/grade.dart';
-import '../services/grade_service.dart';
+import '../services/api_service.dart';
 
 class GradebookScreen extends StatefulWidget {
+  final int studentId;
   final String studentName;
 
-  const GradebookScreen({super.key, required this.studentName});
+  const GradebookScreen({super.key, required this.studentId, required this.studentName});
 
   @override
   State<GradebookScreen> createState() => _GradebookScreenState();
 }
 
 class _GradebookScreenState extends State<GradebookScreen> {
-  late Future<List<Grade>> gradesFuture;
-  int currentSemesterIndex = 0;
-  List<String> semesters = [];
+  List<Grade> grades = [];
+  bool loading = true;
 
   @override
   void initState() {
     super.initState();
-    gradesFuture = GradeService.fetchGrades();
+    _fetchGrades();
   }
 
-  Color _gradeColor(Grade grade) {
-    switch (grade.type) {
-      case GradeType.passFail:
-        return grade.grade == 'З' ? Colors.green : Colors.red;
-      case GradeType.gradedPass:
-      case GradeType.exam:
-        switch (grade.grade) {
-          case '5':
-            return Colors.green;
-          case '4':
-            return Colors.blue;
-          case '3':
-            return Colors.orange;
-          case '2':
-            return Colors.red;
-          default:
-            return Colors.grey;
-        }
-    }
+  Future<void> _fetchGrades() async {
+    final fetched = await ApiService.getGrades(widget.studentId);
+    if (!mounted) return;
+    setState(() {
+      grades = fetched;
+      loading = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Зачётка')),
-      body: FutureBuilder<List<Grade>>(
-        future: gradesFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return const Center(child: Text('Ошибка загрузки данных'));
-          }
-
-          final grades = snapshot.data!;
-          semesters = grades.map((g) => g.semester).toSet().toList();
-
-          final currentSemester = semesters[currentSemesterIndex];
-          final semesterGrades =
-              grades.where((g) => g.semester == currentSemester).toList();
-
-          return Column(
-            children: [
-              Container(
-                width: double.infinity,
-                color: Colors.blue.shade50,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  widget.studentName,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-
-              // Горизонтальный скролл семестров
-              SizedBox(
-                height: 50,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  itemCount: semesters.length,
+      appBar: AppBar(title: Text('Зачётная книжка — ${widget.studentName}')),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : grades.isEmpty
+              ? const Center(child: Text('Оценок нет'))
+              : ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: grades.length,
+                  separatorBuilder: (_, __) => const Divider(),
                   itemBuilder: (context, index) {
-                    final sem = semesters[index];
-                    final isSelected = index == currentSemesterIndex;
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          currentSemesterIndex = index;
-                        });
-                      },
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: isSelected ? Colors.blue : Colors.grey.shade200,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          sem,
-                          style: TextStyle(
-                            color: isSelected ? Colors.white : Colors.black87,
-                            fontWeight: FontWeight.bold,
-                          ),
+                    final grade = grades[index];
+                    return ListTile(
+                      title: Text(grade.subject),
+                      subtitle: Text('Семестр ${grade.semester} — ${grade.examType}'),
+                      trailing: Text(
+                        grade.grade,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: (grade.grade == '2' || grade.grade == 'Незачёт') ? Colors.red : Colors.green,
                         ),
                       ),
                     );
                   },
                 ),
-              ),
-
-              // Список оценок
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.all(8),
-                  itemCount: semesterGrades.length,
-                  itemBuilder: (context, index) {
-                    final grade = semesterGrades[index];
-                    return Card(
-                      elevation: 3,
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: ListTile(
-                        title: Text(
-                          grade.subject,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 16),
-                        ),
-                        subtitle: Text(grade.teacher),
-                        trailing: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: _gradeColor(grade).withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            grade.grade,
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: _gradeColor(grade),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          );
-        },
-      ),
     );
   }
 }
