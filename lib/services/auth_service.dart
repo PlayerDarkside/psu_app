@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../models/student.dart';
 
@@ -26,7 +27,7 @@ class AuthService {
         throw Exception('Ошибка сервера: ${response.statusCode}');
       }
     } catch (e) {
-      print('Ошибка при запросе: $e');
+      debugPrint('Ошибка при запросе: $e');
       return null;
     }
   }
