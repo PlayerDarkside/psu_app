@@ -11,6 +11,9 @@ class ForumPost {
   final String createdAt;
   final String? editedAt;
   final List<String> imageUrls;
+  final String moderationStatus;
+  final String moderationReason;
+  final int reportCount;
 
   String get topic => topics.first;
 
@@ -25,6 +28,9 @@ class ForumPost {
     required this.createdAt,
     this.editedAt,
     this.imageUrls = const [],
+    this.moderationStatus = 'APPROVED',
+    this.moderationReason = '',
+    this.reportCount = 0,
   });
 
   factory ForumPost.fromJson(Map<String, dynamic> json) {
@@ -43,6 +49,11 @@ class ForumPost {
       authorAvatarUrl: json['authorAvatarUrl']?.toString() ?? '',
       createdAt: json['createdAt'] ?? '',
       editedAt: json['editedAt']?.toString(),
+      moderationStatus: json['moderationStatus']?.toString() ?? 'APPROVED',
+      moderationReason: json['moderationReason']?.toString() ?? '',
+      reportCount: json['reportCount'] is int
+          ? json['reportCount'] as int
+          : int.tryParse(json['reportCount']?.toString() ?? '') ?? 0,
       imageUrls:
           (json['imageUrls'] as List? ?? json['image_urls'] as List? ?? [])
               .map((url) => url.toString())
@@ -62,6 +73,9 @@ class ForumPost {
     String? createdAt,
     String? editedAt,
     List<String>? imageUrls,
+    String? moderationStatus,
+    String? moderationReason,
+    int? reportCount,
   }) {
     return ForumPost(
       id: id ?? this.id,
@@ -74,6 +88,9 @@ class ForumPost {
       createdAt: createdAt ?? this.createdAt,
       editedAt: editedAt ?? this.editedAt,
       imageUrls: imageUrls ?? this.imageUrls,
+      moderationStatus: moderationStatus ?? this.moderationStatus,
+      moderationReason: moderationReason ?? this.moderationReason,
+      reportCount: reportCount ?? this.reportCount,
     );
   }
 }

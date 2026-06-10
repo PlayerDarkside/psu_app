@@ -45,6 +45,7 @@ class AnnouncementService {
     required String audience,
     String? targetGroupName,
     List<String> imageUrls = const [],
+    List<String> attachmentUrls = const [],
     bool pinned = false,
     DateTime? expiresAt,
   }) async {
@@ -61,6 +62,7 @@ class AnnouncementService {
             'audience': audience,
             'targetGroupName': targetGroupName,
             'imageUrls': imageUrls,
+            'attachmentUrls': attachmentUrls,
             'pinned': pinned,
             'expiresAt': expiresAt?.toIso8601String(),
           }),
@@ -82,6 +84,7 @@ class AnnouncementService {
         audience: audience,
         targetGroupName: targetGroupName,
         imageUrls: imageUrls,
+        attachmentUrls: attachmentUrls,
         pinned: pinned,
         expiresAt: expiresAt,
       );
@@ -100,6 +103,7 @@ class AnnouncementService {
     required String audience,
     String? targetGroupName,
     List<String> imageUrls = const [],
+    List<String> attachmentUrls = const [],
     bool pinned = false,
     DateTime? expiresAt,
   }) async {
@@ -114,6 +118,7 @@ class AnnouncementService {
             'audience': audience,
             'targetGroupName': targetGroupName,
             'imageUrls': imageUrls,
+            'attachmentUrls': attachmentUrls,
             'pinned': pinned,
             'expiresAt': expiresAt?.toIso8601String(),
           }),
@@ -140,6 +145,31 @@ class AnnouncementService {
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('Ошибка удаления объявления: ${response.statusCode}');
+    }
+  }
+
+  static Future<bool> reportAnnouncement({
+    required String id,
+    required int reporterId,
+    required String reporterName,
+    required String reason,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('${ApiService.baseUrl}/announcements/$id/reports'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'reporterId': reporterId,
+              'reporterName': reporterName,
+              'reason': reason,
+            }),
+          )
+          .timeout(_requestTimeout);
+
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } catch (_) {
+      return false;
     }
   }
 

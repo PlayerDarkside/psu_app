@@ -12,10 +12,19 @@ import 'notification_service.dart';
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await PushTokenService.ensureInitialized();
-  if (message.notification == null && message.data['type'] == 'forum_comment') {
+  if (message.notification == null && _isLocallyRenderedPush(message)) {
     await NotificationService.init(requestPermissions: false);
-    await NotificationService.showRemoteForumNotification(message);
+    await NotificationService.showRemotePushNotification(message);
   }
+}
+
+bool _isLocallyRenderedPush(RemoteMessage message) {
+  return const {
+    'forum_comment',
+    'forum_moderation',
+    'forum_report',
+    'support_chat',
+  }.contains(message.data['type']);
 }
 
 class PushTokenService {
@@ -81,8 +90,8 @@ class PushTokenService {
         'FCM foreground message received: '
         'notification=${message.notification != null}, data=${message.data}',
       );
-      if (message.data['type'] == 'forum_comment') {
-        NotificationService.showRemoteForumNotification(message);
+      if (_isLocallyRenderedPush(message)) {
+        NotificationService.showRemotePushNotification(message);
       }
     });
   }

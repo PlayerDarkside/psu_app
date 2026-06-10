@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'models/user.dart';
-import 'screens/admin/admin_panel_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
-import 'screens/teacher_home_screen.dart';
 import 'services/notification_service.dart';
 import 'services/push_token_service.dart';
 import 'services/server_connection_monitor.dart';
@@ -88,15 +86,23 @@ class _MyAppState extends State<MyApp> {
       return const LoginScreen();
     }
 
-    final role = user.role.toUpperCase();
-    if (role == 'ADMIN' || role == 'ADMINISTRATOR') {
-      return AdminPanelScreen(user: user);
-    }
-
-    if (role == 'TEACHER') {
-      return TeacherHomeScreen(user: user);
+    if (_isStaffRole(user.role)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        SessionService.clear();
+      });
+      return const LoginScreen(
+        noticeText:
+            'Кабинет преподавателя и администратора перенесён на локальный сайт: http://localhost:8080/staff/',
+      );
     }
 
     return HomeScreen(user: user);
+  }
+
+  bool _isStaffRole(String role) {
+    final normalizedRole = role.toUpperCase();
+    return normalizedRole == 'ADMIN' ||
+        normalizedRole == 'ADMINISTRATOR' ||
+        normalizedRole == 'TEACHER';
   }
 }

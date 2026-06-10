@@ -64,6 +64,11 @@ class NotificationModel {
         return Icons.campaign_rounded;
       case 'forum_comment':
         return Icons.forum_rounded;
+      case 'forum_moderation':
+      case 'forum_report':
+        return Icons.fact_check_rounded;
+      case 'support_chat':
+        return Icons.support_agent_rounded;
       default:
         return Icons.notifications_rounded;
     }

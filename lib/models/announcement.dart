@@ -9,6 +9,7 @@ class Announcement {
   final String audience;
   final String? targetGroupName;
   final List<String> imageUrls;
+  final List<String> attachmentUrls;
   final bool pinned;
   final DateTime? expiresAt;
 
@@ -23,6 +24,7 @@ class Announcement {
     this.audience = 'ALL',
     this.targetGroupName,
     this.imageUrls = const [],
+    this.attachmentUrls = const [],
     this.pinned = false,
     this.expiresAt,
   });
@@ -64,6 +66,13 @@ class Announcement {
               .map((url) => url.toString().trim())
               .where((url) => url.isNotEmpty)
               .toList(),
+      attachmentUrls:
+          (json['attachmentUrls'] as List? ??
+                  json['attachment_urls'] as List? ??
+                  [])
+              .map((url) => url.toString().trim())
+              .where((url) => url.isNotEmpty)
+              .toList(),
       pinned:
           json['pinned'] == true ||
           json['pinned']?.toString().toLowerCase() == 'true',
@@ -84,6 +93,7 @@ class Announcement {
     String? audience,
     String? targetGroupName,
     List<String>? imageUrls,
+    List<String>? attachmentUrls,
     bool? pinned,
     DateTime? expiresAt,
   }) {
@@ -98,6 +108,7 @@ class Announcement {
       audience: audience ?? this.audience,
       targetGroupName: targetGroupName ?? this.targetGroupName,
       imageUrls: imageUrls ?? this.imageUrls,
+      attachmentUrls: attachmentUrls ?? this.attachmentUrls,
       pinned: pinned ?? this.pinned,
       expiresAt: expiresAt ?? this.expiresAt,
     );
@@ -128,6 +139,7 @@ class Announcement {
       'audience': audience,
       'targetGroupName': targetGroupName,
       'imageUrls': imageUrls,
+      'attachmentUrls': attachmentUrls,
       'pinned': pinned,
       'expiresAt': expiresAt?.toIso8601String(),
     };

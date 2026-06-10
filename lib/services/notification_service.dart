@@ -195,8 +195,18 @@ class NotificationService {
   }
 
   static Future<void> showRemoteForumNotification(RemoteMessage message) async {
+    await showRemotePushNotification(message);
+  }
+
+  static Future<void> showRemotePushNotification(RemoteMessage message) async {
     final notification = message.notification;
     final data = message.data;
+    if (data['type'] == 'forum_moderation' ||
+        data['type'] == 'forum_report' ||
+        data['type'] == 'support_chat') {
+      await _showRemoteModerationNotification(message);
+      return;
+    }
     if (data['type'] != 'forum_comment') {
       debugPrint('Skipping non-forum remote notification: $data');
       return;
@@ -253,6 +263,43 @@ class NotificationService {
       title,
       body,
       details,
+    );
+  }
+
+  static Future<void> _showRemoteModerationNotification(
+    RemoteMessage message,
+  ) async {
+    final notification = message.notification;
+    final data = message.data;
+    final title =
+        notification?.title?.trim().isNotEmpty == true
+            ? notification!.title!.trim()
+            : _nonEmptyString(data['title']) ?? 'Решение по теме форума';
+    final body =
+        notification?.body?.trim().isNotEmpty == true
+            ? notification!.body!.trim()
+            : _nonEmptyString(data['body']) ??
+                _nonEmptyString(data['reason']) ??
+                'Статус темы изменён модератором';
+    final referenceNumber =
+        int.tryParse(data['ticketId']?.toString() ?? '') ??
+        int.tryParse(data['postId']?.toString() ?? '') ??
+        0;
+
+    final androidDetails = AndroidNotificationDetails(
+      forumRepliesChannelId,
+      'Ответы в форуме',
+      channelDescription: 'Уведомления форума',
+      importance: Importance.high,
+      priority: Priority.high,
+      styleInformation: BigTextStyleInformation(body),
+    );
+
+    await _localNotifications.show(
+      (900000000 + referenceNumber).abs() % 2147483647,
+      title,
+      body,
+      NotificationDetails(android: androidDetails),
     );
   }
 

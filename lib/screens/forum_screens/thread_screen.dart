@@ -11,6 +11,8 @@ import '../../models/forum_topic.dart';
 import '../../models/user.dart';
 import '../../services/api_service.dart';
 import '../profile_screen.dart';
+import '../support_chat_screen.dart';
+import '../support_report_sheet.dart';
 
 class ThreadScreen extends StatefulWidget {
   final ForumPost post;
@@ -31,9 +33,11 @@ class _ThreadScreenState extends State<ThreadScreen> {
   final List<_PickedForumImage> _pickedImages = [];
   ForumComment? _replyingTo;
   bool _isSending = false;
+  bool _isReportingPost = false;
 
   bool get _isAdmin => widget.user.role.toUpperCase() == 'ADMIN';
   bool get _canManagePost => _isAdmin || _post.authorId == widget.user.id;
+  bool get _canReportPost => !_isAdmin && _post.authorId != widget.user.id;
 
   @override
   void initState() {
@@ -50,6 +54,10 @@ class _ThreadScreenState extends State<ThreadScreen> {
 
   bool _canManageComment(ForumComment comment) {
     return _isAdmin || comment.authorId == widget.user.id;
+  }
+
+  bool _canReportComment(ForumComment comment) {
+    return !_isAdmin && comment.authorId != widget.user.id;
   }
 
   Future<void> _sendComment() async {
@@ -200,6 +208,59 @@ class _ThreadScreenState extends State<ThreadScreen> {
     ).showSnackBar(const SnackBar(content: Text('Не удалось обновить пост')));
   }
 
+  Future<void> _reportPost() async {
+    if (_isReportingPost) return;
+
+    setState(() => _isReportingPost = true);
+    final ticket = await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SupportReportSheet(
+        user: widget.user,
+        title: 'Обращение по теме',
+        subject: 'Жалоба на тему: ${_post.title}',
+        targetType: 'FORUM_POST',
+        targetId: _post.id.toString(),
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _isReportingPost = false);
+    if (ticket == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SupportChatScreen(
+          user: widget.user,
+          ticket: ticket,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _reportComment(ForumComment comment) async {
+    final ticket = await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SupportReportSheet(
+        user: widget.user,
+        title: 'Обращение по сообщению',
+        subject: 'Жалоба на сообщение в теме: ${_post.title}',
+        targetType: 'FORUM_COMMENT',
+        targetId: comment.id.toString(),
+      ),
+    );
+    if (!mounted || ticket == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SupportChatScreen(
+          user: widget.user,
+          ticket: ticket,
+        ),
+      ),
+    );
+  }
+
   Future<void> _editComment(ForumComment comment) async {
     final draft = await showModalBottomSheet<_ForumCommentDraft>(
       context: context,
@@ -326,7 +387,9 @@ class _ThreadScreenState extends State<ThreadScreen> {
                               _ThreadPostCard(
                                 post: _post,
                                 canEdit: _canManagePost,
+                                canReport: _canReportPost && !_isReportingPost,
                                 onEdit: _editPost,
+                                onReport: _reportPost,
                                 onAuthorTap: () =>
                                     _openUserProfile(_post.authorId),
                               ),
@@ -344,8 +407,10 @@ class _ThreadScreenState extends State<ThreadScreen> {
                         return _SwipeReplyCommentCard(
                           comment: comment,
                           canEdit: _canManageComment(comment),
+                          canReport: _canReportComment(comment),
                           onReply: () => _replyTo(comment),
                           onEdit: () => _editComment(comment),
+                          onReport: () => _reportComment(comment),
                           onAuthorTap: () =>
                               _openUserProfile(comment.authorId),
                         );
@@ -377,13 +442,17 @@ class _ThreadScreenState extends State<ThreadScreen> {
 class _ThreadPostCard extends StatelessWidget {
   final ForumPost post;
   final bool canEdit;
+  final bool canReport;
   final VoidCallback onEdit;
+  final VoidCallback onReport;
   final VoidCallback onAuthorTap;
 
   const _ThreadPostCard({
     required this.post,
     required this.canEdit,
+    required this.canReport,
     required this.onEdit,
+    required this.onReport,
     required this.onAuthorTap,
   });
 
@@ -427,11 +496,23 @@ class _ThreadPostCard extends StatelessWidget {
                       .toList(),
                 ),
               ),
-              if (canEdit)
+              if (canEdit || canReport)
                 PopupMenuButton<String>(
-                  onSelected: (_) => onEdit(),
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Редактировать')),
+	                  onSelected: (value) {
+	                    if (value == 'edit') onEdit();
+	                    if (value == 'report') onReport();
+	                  },
+                  itemBuilder: (context) => [
+                    if (canEdit)
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Text('Редактировать'),
+                      ),
+                    if (canReport)
+                      const PopupMenuItem(
+                        value: 'report',
+                        child: Text('Пожаловаться'),
+                      ),
                   ],
                 ),
             ],
@@ -503,15 +584,19 @@ class _ThreadPostCard extends StatelessWidget {
 class _SwipeReplyCommentCard extends StatelessWidget {
   final ForumComment comment;
   final bool canEdit;
+  final bool canReport;
   final VoidCallback onReply;
   final VoidCallback onEdit;
+  final VoidCallback onReport;
   final VoidCallback onAuthorTap;
 
   const _SwipeReplyCommentCard({
     required this.comment,
     required this.canEdit,
+    required this.canReport,
     required this.onReply,
     required this.onEdit,
+    required this.onReport,
     required this.onAuthorTap,
   });
 
@@ -526,7 +611,7 @@ class _SwipeReplyCommentCard extends StatelessWidget {
         return false;
       },
       background: Container(
-        margin: const EdgeInsets.only(bottom: 10),
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
         padding: const EdgeInsets.only(right: 24),
         alignment: Alignment.centerRight,
         decoration: BoxDecoration(
@@ -538,7 +623,9 @@ class _SwipeReplyCommentCard extends StatelessWidget {
       child: _CommentCard(
         comment: comment,
         canEdit: canEdit,
+        canReport: canReport,
         onEdit: onEdit,
+        onReport: onReport,
         onAuthorTap: onAuthorTap,
       ),
     );
@@ -548,13 +635,17 @@ class _SwipeReplyCommentCard extends StatelessWidget {
 class _CommentCard extends StatelessWidget {
   final ForumComment comment;
   final bool canEdit;
+  final bool canReport;
   final VoidCallback onEdit;
+  final VoidCallback onReport;
   final VoidCallback onAuthorTap;
 
   const _CommentCard({
     required this.comment,
     required this.canEdit,
+    required this.canReport,
     required this.onEdit,
+    required this.onReport,
     required this.onAuthorTap,
   });
 
@@ -564,7 +655,7 @@ class _CommentCard extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: theme.cardColor,
@@ -608,11 +699,23 @@ class _CommentCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (canEdit)
+              if (canEdit || canReport)
                 PopupMenuButton<String>(
-                  onSelected: (_) => onEdit(),
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Редактировать')),
+                  onSelected: (value) {
+                    if (value == 'edit') onEdit();
+                    if (value == 'report') onReport();
+                  },
+                  itemBuilder: (context) => [
+                    if (canEdit)
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Text('Редактировать'),
+                      ),
+                    if (canReport)
+                      const PopupMenuItem(
+                        value: 'report',
+                        child: Text('Пожаловаться'),
+                      ),
                   ],
                 ),
             ],
@@ -1157,12 +1260,13 @@ class _ForumImageStrip extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         itemBuilder: (context, index) {
           final imageUrl = imageUrls[index];
+          final resolvedImageUrl = ApiService.resolveResourceUrl(imageUrl);
           return ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: InkWell(
-              onTap: () => _showImagePreview(context, imageUrl),
+              onTap: () => _showImagePreview(context, resolvedImageUrl),
               child: Image.network(
-                imageUrl,
+                resolvedImageUrl,
                 width: 160,
                 height: 120,
                 fit: BoxFit.cover,
@@ -1371,6 +1475,7 @@ String? _formatForumTimestamp(String? value) {
 }
 
 void _showImagePreview(BuildContext context, String imageUrl) {
+  final resolvedImageUrl = ApiService.resolveResourceUrl(imageUrl);
   Navigator.of(context).push(
     MaterialPageRoute(
       builder: (context) => Scaffold(
@@ -1384,7 +1489,7 @@ void _showImagePreview(BuildContext context, String imageUrl) {
             minScale: 0.8,
             maxScale: 5,
             child: Image.network(
-              imageUrl,
+              resolvedImageUrl,
               fit: BoxFit.contain,
               errorBuilder: (context, error, stackTrace) =>
                   const Icon(Icons.broken_image_rounded, color: Colors.white),

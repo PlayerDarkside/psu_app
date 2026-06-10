@@ -53,7 +53,7 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
 
     try {
       final imageUrls = await _uploadPickedImages();
-      final success = await ApiService.createForumPost(
+      final post = await ApiService.createForumPost(
         title: title,
         content: content,
         topics: ForumTopics.categories.where(_selectedTopics.contains).toList(),
@@ -64,8 +64,8 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
 
       if (!mounted) return;
 
-      if (success) {
-        Navigator.pop(context, true);
+      if (post != null) {
+        Navigator.pop(context, post.moderationStatus);
         return;
       }
     } catch (_) {

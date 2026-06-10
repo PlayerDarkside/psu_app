@@ -65,6 +65,38 @@ class ApiService {
   static const Duration _forumUploadTimeout = Duration(seconds: 30);
   static const Duration _scheduleSyncTimeout = Duration(minutes: 10);
 
+  static String resolveResourceUrl(String url) {
+    final trimmedUrl = url.trim();
+    if (trimmedUrl.isEmpty) return trimmedUrl;
+
+    final baseUri = Uri.parse(baseUrl);
+    final parsedUri = Uri.tryParse(trimmedUrl);
+    if (parsedUri == null) return trimmedUrl;
+
+    if (!parsedUri.hasScheme) {
+      return baseUri.resolve(trimmedUrl).toString();
+    }
+
+    if (parsedUri.host == 'localhost' || parsedUri.host == '127.0.0.1') {
+      return parsedUri
+          .replace(
+            scheme: baseUri.scheme,
+            host: baseUri.host,
+            port: baseUri.hasPort ? baseUri.port : null,
+          )
+          .toString();
+    }
+
+    return trimmedUrl;
+  }
+
+  static String resolveDownloadUrl(String url) {
+    final uri = Uri.parse(resolveResourceUrl(url));
+    return uri
+        .replace(queryParameters: {...uri.queryParameters, 'download': 'true'})
+        .toString();
+  }
+
   // ================== АВТОРИЗАЦИЯ ==================
   static Future<User?> login(String email, String password) async {
     final url = Uri.parse('$baseUrl/auth/login');
@@ -478,7 +510,30 @@ class ApiService {
     return [ForumTopics.all, ...visibleTopics];
   }
 
-  static Future<bool> createForumPost({
+  static Future<List<ForumPost>> getMyForumModerationPosts({
+    required int authorId,
+  }) async {
+    try {
+      final response = await http
+          .get(
+            Uri.parse(
+              '$baseUrl/forum/mine/moderation',
+            ).replace(queryParameters: {'authorId': authorId.toString()}),
+          )
+          .timeout(_forumRequestTimeout);
+
+      if (response.statusCode == 200) {
+        final List data = jsonDecode(utf8.decode(response.bodyBytes));
+        return data.map((e) => ForumPost.fromJson(e)).toList();
+      }
+    } catch (_) {
+      return [];
+    }
+
+    return [];
+  }
+
+  static Future<ForumPost?> createForumPost({
     required String title,
     required String content,
     required List<String> topics,
@@ -504,10 +559,70 @@ class ApiService {
           )
           .timeout(_forumRequestTimeout);
 
-      return response.statusCode == 200 || response.statusCode == 201;
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return ForumPost.fromJson(
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+        );
+      }
     } on TimeoutException {
-      return true;
+      return null;
     } catch (_) {
+      return null;
+    }
+
+    return null;
+  }
+
+  static Future<bool> reportForumPost({
+    required int postId,
+    required int reporterId,
+    required String reporterName,
+    required String reason,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/forum/$postId/reports'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'reporterId': reporterId,
+              'reporterName': reporterName,
+              'reason': reason,
+            }),
+          )
+          .timeout(const Duration(seconds: 5));
+
+      return response.statusCode == 200 || response.statusCode == 201;
+    } catch (error, stackTrace) {
+      debugPrint('Forum post report failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return false;
+    }
+  }
+
+  static Future<bool> reportForumComment({
+    required int commentId,
+    required int reporterId,
+    required String reporterName,
+    required String reason,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/forum/comments/$commentId/reports'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'reporterId': reporterId,
+              'reporterName': reporterName,
+              'reason': reason,
+            }),
+          )
+          .timeout(const Duration(seconds: 5));
+
+      return response.statusCode == 200 || response.statusCode == 201;
+    } catch (error, stackTrace) {
+      debugPrint('Forum comment report failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       return false;
     }
   }

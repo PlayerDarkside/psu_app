@@ -4,12 +4,12 @@ import '../services/api_service.dart';
 import '../services/push_token_service.dart';
 import '../services/session_service.dart';
 import '../theme/theme_controller.dart';
-import 'admin/admin_panel_screen.dart';
 import 'home_screen.dart';
-import 'teacher_home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final String? noticeText;
+
+  const LoginScreen({super.key, this.noticeText});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -22,6 +22,15 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _loading = false;
   bool _obscure = true;
   String? _error;
+  String? _notice;
+
+  static const String _staffSiteUrl = 'http://localhost:8080/staff/';
+
+  @override
+  void initState() {
+    super.initState();
+    _notice = widget.noticeText;
+  }
 
   @override
   void dispose() {
@@ -34,6 +43,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _notice = null;
     });
 
     final user = await ApiService.login(
@@ -48,6 +58,14 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     if (user != null) {
+      if (_isStaffRole(user.role)) {
+        setState(() {
+          _notice =
+              'Кабинет преподавателя и администратора перенесён на локальный сайт: $_staffSiteUrl';
+        });
+        return;
+      }
+
       await SessionService.saveUser(user);
       await PushTokenService.registerForUser(user);
 
@@ -56,18 +74,7 @@ class _LoginScreenState extends State<LoginScreen> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) {
-            final role = user.role.toUpperCase();
-            if (role == 'ADMIN' || role == 'ADMINISTRATOR') {
-              return AdminPanelScreen(user: user);
-            }
-
-            if (role == 'TEACHER') {
-              return TeacherHomeScreen(user: user);
-            }
-
-            return HomeScreen(user: user);
-          },
+          builder: (_) => HomeScreen(user: user),
         ),
       );
     } else {
@@ -75,6 +82,13 @@ class _LoginScreenState extends State<LoginScreen> {
         _error = 'Неверный email или пароль';
       });
     }
+  }
+
+  bool _isStaffRole(String role) {
+    final normalizedRole = role.toUpperCase();
+    return normalizedRole == 'ADMIN' ||
+        normalizedRole == 'ADMINISTRATOR' ||
+        normalizedRole == 'TEACHER';
   }
 
   @override
@@ -195,6 +209,17 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           const SizedBox(height: 20),
+                          if (_notice != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Text(
+                                _notice!,
+                                style: TextStyle(
+                                  color: colorScheme.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
                           if (_error != null)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 12),

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/announcement.dart';
 import '../models/poll.dart';
@@ -23,6 +24,7 @@ class _AnnouncementDraft {
   final String audience;
   final String? targetGroupName;
   final List<String> imageUrls;
+  final List<String> attachmentUrls;
   final List<_PickedAnnouncementImage> pickedImages;
   final bool pinned;
   final DateTime? expiresAt;
@@ -33,6 +35,7 @@ class _AnnouncementDraft {
     required this.audience,
     this.targetGroupName,
     required this.imageUrls,
+    this.attachmentUrls = const [],
     required this.pickedImages,
     required this.pinned,
     this.expiresAt,
@@ -180,6 +183,7 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
       audience: draft.audience,
       targetGroupName: draft.targetGroupName,
       imageUrls: imageUrls,
+      attachmentUrls: draft.attachmentUrls,
       pinned: draft.pinned,
       expiresAt: draft.expiresAt,
     );
@@ -202,6 +206,7 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
             audience: draft.audience,
             targetGroupName: draft.targetGroupName,
             imageUrls: imageUrls,
+            attachmentUrls: draft.attachmentUrls,
             pinned: draft.pinned,
             expiresAt: draft.expiresAt,
           )
@@ -315,6 +320,7 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
         audience: draft.audience,
         targetGroupName: draft.targetGroupName,
         imageUrls: imageUrls,
+        attachmentUrls: draft.attachmentUrls,
         pinned: draft.pinned,
         expiresAt: draft.expiresAt,
       );
@@ -694,8 +700,10 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
                 ? null
                 : _dateFormat.format(announcement.expiresAt!),
             canManage: _canManageAnnouncement(announcement),
+            canReport: false,
             onEdit: () => _editAnnouncement(announcement),
             onDelete: () => _deleteAnnouncement(announcement),
+            onReport: () {},
             onAuthorTap: () => _openAuthorProfile(announcement.authorId),
           );
         }
@@ -774,6 +782,7 @@ class _CreateAnnouncementScreenState extends State<_CreateAnnouncementScreen> {
   final _targetGroupController = TextEditingController();
   final _imagePicker = ImagePicker();
   final List<String> _existingImageUrls = [];
+  final List<String> _existingAttachmentUrls = [];
   final List<_PickedAnnouncementImage> _pickedImages = [];
   String _audience = 'ALL';
   bool _pinned = false;
@@ -795,6 +804,7 @@ class _CreateAnnouncementScreenState extends State<_CreateAnnouncementScreen> {
     _pinned = initial.pinned;
     _expiresAt = initial.expiresAt;
     _existingImageUrls.addAll(initial.imageUrls);
+    _existingAttachmentUrls.addAll(initial.attachmentUrls);
   }
 
   @override
@@ -949,6 +959,7 @@ class _CreateAnnouncementScreenState extends State<_CreateAnnouncementScreen> {
             ? null
             : targetGroupName,
         imageUrls: List.of(_existingImageUrls),
+        attachmentUrls: List.of(_existingAttachmentUrls),
         pickedImages: List.of(_pickedImages),
         pinned: _pinned,
         expiresAt: _expiresAt,
@@ -1409,8 +1420,10 @@ class _AnnouncementCard extends StatelessWidget {
   final String formattedDate;
   final String? expiresAt;
   final bool canManage;
+  final bool canReport;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback onReport;
   final VoidCallback onAuthorTap;
 
   const _AnnouncementCard({
@@ -1418,8 +1431,10 @@ class _AnnouncementCard extends StatelessWidget {
     required this.formattedDate,
     required this.expiresAt,
     required this.canManage,
+    required this.canReport,
     required this.onEdit,
     required this.onDelete,
+    required this.onReport,
     required this.onAuthorTap,
   });
 
@@ -1431,10 +1446,26 @@ class _AnnouncementCard extends StatelessWidget {
         ? 'Администрация'
         : announcement.authorName.trim();
 
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(0, 0, 0, 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.85),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: theme.brightness == Brightness.dark ? 0.20 : 0.04,
+            ),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1477,18 +1508,29 @@ class _AnnouncementCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (canManage)
+                if (canManage || canReport)
                   PopupMenuButton<String>(
                     onSelected: (value) {
                       if (value == 'edit') onEdit();
                       if (value == 'delete') onDelete();
+                      if (value == 'report') onReport();
                     },
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(
-                        value: 'edit',
-                        child: Text('Редактировать'),
-                      ),
-                      PopupMenuItem(value: 'delete', child: Text('Удалить')),
+                    itemBuilder: (context) => [
+                      if (canManage)
+                        const PopupMenuItem(
+                          value: 'edit',
+                          child: Text('Редактировать'),
+                        ),
+                      if (canManage)
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Удалить'),
+                        ),
+                      if (canReport)
+                        const PopupMenuItem(
+                          value: 'report',
+                          child: Text('Пожаловаться'),
+                        ),
                     ],
                   ),
               ],
@@ -1535,10 +1577,14 @@ class _AnnouncementCard extends StatelessWidget {
                     child: InkWell(
                       onTap: () => _showImagePreview(
                         context,
-                        announcement.imageUrls[index],
+                        ApiService.resolveResourceUrl(
+                          announcement.imageUrls[index],
+                        ),
                       ),
                       child: Image.network(
-                        announcement.imageUrls[index],
+                        ApiService.resolveResourceUrl(
+                          announcement.imageUrls[index],
+                        ),
                         width: 160,
                         height: 120,
                         fit: BoxFit.cover,
@@ -1558,9 +1604,48 @@ class _AnnouncementCard extends StatelessWidget {
                 ),
               ),
             ],
+            if (announcement.attachmentUrls.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: announcement.attachmentUrls
+                    .map(
+                      (url) => InputChip(
+                        avatar: const Icon(Icons.attach_file_rounded),
+                        label: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 180),
+                          child: Text(
+                            _fileNameFromUrl(url),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        onPressed: () => _openAttachment(context, url),
+                        deleteIcon: const Icon(Icons.download_rounded),
+                        onDeleted: () => _downloadAttachment(context, url),
+                        deleteButtonTooltipMessage: 'Скачать',
+                        tooltip: 'Открыть',
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+            if (announcement.imageUrls.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => _downloadAttachment(
+                    context,
+                    announcement.imageUrls.first,
+                  ),
+                  icon: const Icon(Icons.download_rounded),
+                  label: const Text('Скачать изображение'),
+                        ),
+              ),
+            ],
           ],
         ),
-      ),
     );
   }
 
@@ -1591,6 +1676,48 @@ class _AnnouncementCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openAttachment(BuildContext context, String url) async {
+    final uri = Uri.tryParse(ApiService.resolveResourceUrl(url));
+    if (uri == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Некорректная ссылка на файл')),
+      );
+      return;
+    }
+
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не удалось открыть файл')),
+      );
+    }
+  }
+
+  Future<void> _downloadAttachment(BuildContext context, String url) async {
+    final uri = Uri.tryParse(ApiService.resolveDownloadUrl(url));
+    if (uri == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Некорректная ссылка на файл')),
+      );
+      return;
+    }
+
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не удалось скачать файл')),
+      );
+    }
+  }
+
+  String _fileNameFromUrl(String url) {
+    final uri = Uri.tryParse(url);
+    final segment = uri?.pathSegments.isNotEmpty == true
+        ? uri!.pathSegments.last
+        : url.split('/').last;
+    return Uri.decodeComponent(segment.isEmpty ? 'Файл' : segment);
   }
 }
 

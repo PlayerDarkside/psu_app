@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import '../models/notification_model.dart';
 import '../models/user.dart';
 import '../services/notification_service.dart';
+import '../services/support_service.dart';
+import 'support_chat_screen.dart';
 
 class NotificationsScreen extends StatefulWidget {
   final User user;
@@ -57,6 +59,35 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Не удалось отметить уведомление')),
+      );
+    }
+  }
+
+  Future<void> _openNotification(int originalIndex) async {
+    if (originalIndex < 0) return;
+    final notification = notifications[originalIndex];
+    if (!notification.isRead) {
+      await _markAsRead(originalIndex);
+    }
+
+    if (notification.type != 'support_chat') return;
+    final ticketId = int.tryParse(notification.referenceId ?? '');
+    if (ticketId == null) return;
+
+    try {
+      final tickets = await SupportService.fetchTickets(userId: widget.user.id);
+      final ticket = tickets.where((item) => item.id == ticketId).firstOrNull;
+      if (!mounted || ticket == null) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SupportChatScreen(user: widget.user, ticket: ticket),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не удалось открыть чат поддержки')),
       );
     }
   }
@@ -151,6 +182,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   elevation: notification.isRead ? 0 : 2,
                   margin: const EdgeInsets.symmetric(vertical: 6),
                   child: ListTile(
+                    onTap: originalIndex < 0
+                        ? null
+                        : () => _openNotification(originalIndex),
                     leading: Icon(
                       notification.icon,
                       color: notification.isRead

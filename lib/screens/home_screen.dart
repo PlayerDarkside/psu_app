@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:psu_app/screens/schedule_screens/schedule_menu_screen.dart';
 
 import '../models/user.dart';
+import '../services/notification_service.dart';
 import 'announcement_screen.dart';
 import 'forum_screens/forum_screen.dart';
 import 'gradebook_screen.dart';
@@ -9,6 +10,7 @@ import 'interest_groups_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
 import 'settings_screen.dart';
+import 'support_tickets_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   final User user;
@@ -118,6 +120,7 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                    _SupportHomeCard(user: user),
                   ],
                 ),
               ),
@@ -154,16 +157,16 @@ class _HomeBottomNavigationBar extends StatelessWidget {
       ),
       child: BottomNavigationBar(
         currentIndex: 0,
-        items: const [
-          BottomNavigationBarItem(
+        items: [
+          const BottomNavigationBarItem(
             icon: Icon(Icons.home_rounded),
             label: 'Главная',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.notifications_rounded),
+            icon: _NotificationNavIcon(userId: user.id),
             label: 'Уведомления',
           ),
-          BottomNavigationBarItem(
+          const BottomNavigationBarItem(
             icon: Icon(Icons.settings_rounded),
             label: 'Настройки',
           ),
@@ -183,6 +186,72 @@ class _HomeBottomNavigationBar extends StatelessWidget {
             );
           }
         },
+      ),
+    );
+  }
+}
+
+class _NotificationNavIcon extends StatelessWidget {
+  final int userId;
+
+  const _NotificationNavIcon({required this.userId});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder(
+      future: NotificationService.fetchUserNotifications(userId),
+      builder: (context, snapshot) {
+        final unread = snapshot.data
+                ?.where((notification) => !notification.isRead)
+                .length ??
+            0;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            const Icon(Icons.notifications_rounded),
+            if (unread > 0)
+              Positioned(
+                right: -8,
+                top: -6,
+	                child: Container(
+	                  height: 18,
+	                  constraints: const BoxConstraints(minWidth: 18),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.error,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    unread > 99 ? '99+' : '$unread',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SupportHomeCard extends StatelessWidget {
+  final User user;
+
+  const _SupportHomeCard({required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    return _HomeCard(
+      icon: Icons.support_agent_rounded,
+      title: 'Поддержка',
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => SupportTicketsScreen(user: user)),
       ),
     );
   }
